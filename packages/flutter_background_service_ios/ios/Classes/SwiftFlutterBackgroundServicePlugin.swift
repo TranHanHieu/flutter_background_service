@@ -202,6 +202,17 @@ class FlutterBackgroundRefreshAppOperation: Operation {
         }
         
         semaphore.wait()
+
+        // Giải phóng worker (và FlutterEngine bên trong) trên main thread.
+        // Nếu để operation dealloc trên thread của OperationQueue, FlutterEngine.dealloc
+        // -> plugin.detachFromEngine (video_player là @MainActor) sẽ trap
+        // dispatch_assert_queue_fail (EXC_BREAKPOINT) trên iOS 27 / Swift concurrency.
+        let workerToRelease = self.worker
+        self.worker = nil
+        DispatchQueue.main.async {
+            self.task.expirationHandler = nil
+            withExtendedLifetime(workerToRelease) {}
+        }
     }
 }
 
