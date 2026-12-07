@@ -237,6 +237,7 @@ private class FlutterBackgroundRefreshAppWorker {
         let callbackHandle = defaults.object(forKey: "background_callback_handle") as? Int64
         if (callbackHandle == nil){
             print("No callback handle for background")
+            finishWithoutRunning()
             return
         }
         
@@ -248,7 +249,16 @@ private class FlutterBackgroundRefreshAppWorker {
             let binaryMessenger = engine.binaryMessenger
             channel = FlutterMethodChannel(name: "id.flutter/background_service_ios_bg", binaryMessenger: binaryMessenger, codec: FlutterJSONMethodCodec())
             channel?.setMethodCallHandler(handleMethodCall)
+        } else {
+            finishWithoutRunning()
         }
+    }
+
+    // Engine không chạy được -> phải báo hoàn tất, nếu không semaphore trong Operation.main() treo mãi
+    // và BGTask không bao giờ setTaskCompleted (iOS kill app).
+    private func finishWithoutRunning() {
+        self.task.setTaskCompleted(success: false)
+        self.onCompleted?()
     }
     
     public func cancel(){
